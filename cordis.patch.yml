@@ -1,0 +1,4 @@
+- insert:
+    - id: toutiao-tide
+      name: toutiao-tide
+      config: {}

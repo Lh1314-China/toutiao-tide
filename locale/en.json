@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Toutiao tide",
+    "description": "Brings Toutiao into DSH: hot board, search, article and weitoutiao detail and comments, login status; publishes weitoutiao and articles through a dedicated Edge profile over CDP (dry-run by default, real writes need the master switch and explicit confirmation, success is verified against the content list count); includes auto patrol, history wall, memory, diary with monthly archive, run log, comment guard, model route discovery with provider-bound keys, risk circuit breaker and a wake channel for the responsible session."
+  }
+}

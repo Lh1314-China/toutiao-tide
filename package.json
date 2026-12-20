@@ -1,0 +1,80 @@
+{
+  "name": "toutiao-tide",
+  "version": "0.1.0",
+  "description": "头条潮 —— 把今日头条接进 DSH：热榜、搜索、文章/微头条详情与评论、登录态；微头条与文章（干跑默认、真实需总开关+确认）经专用 Edge profile 的 CDP 发布并核对列表计数；支持自动巡检、历史墙、记忆、日记与月报归档、运行日志、评论守护、模型线路发现与密钥绑定、风控熔断、负责会话唤醒与接口真实性台账。",
+  "type": "module",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.jpg",
+    "./package.json": "./package.json"
+  },
+  "icon": "./icon.jpg",
+  "files": [
+    "index.js",
+    "client.js",
+    "lib/*.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.jpg",
+    "README.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "manifestVersion": 1,
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": []
+    },
+    "compatibility": {
+      "dsh": ">=0.2.1-rc.2 <0.5.0",
+      "node": ">=22",
+      "profiles": [
+        "desktop",
+        "web"
+      ]
+    }
+  },
+  "engines": {
+    "node": ">=22",
+    "dsh": ">=0.2.1-rc.2 <0.5.0"
+  },
+  "author": "Lh1314-China",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Lh1314-China/toutiao-tide.git"
+  },
+  "homepage": "https://github.com/Lh1314-China/toutiao-tide#readme",
+  "bugs": {
+    "url": "https://github.com/Lh1314-China/toutiao-tide/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "toutiao",
+    "toutiao-api",
+    "hot-board",
+    "weitoutiao",
+    "article",
+    "patrol",
+    "auto-run",
+    "comment-guard",
+    "diary",
+    "memory",
+    "ai",
+    "llm",
+    "qwen",
+    "zhipu"
+  ]
+}
