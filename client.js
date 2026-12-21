@@ -1,5 +1,5 @@
 /**
- * toutiao-tide 的客户端半边：左侧栏入口 + 「头条潮」面板（v0.1.0）。
+ * toutiao-tide 的客户端半边：左侧栏入口 + 「头条潮」面板（v0.1.1）。
  * 版式参考 B 站鱼塘风格的整页面板（左侧栏图标、顶部快捷开关、7 个标签），代码为本插件原创重写。
  * 数据全部走宿主路由 /__tt/*；面板自己不直接请求头条站，也不读 cookie。
  * 宿主 slots：sidebar.panellist（左侧栏图标）+ main（整页面板）。
@@ -17,7 +17,7 @@
     const React = require('react')
     const h = React.createElement
     const PANEL_ID = 'toutiao-tide'
-    const VERSION = '0.1.0'
+    const VERSION = '0.1.1'
     const TABS = [
       { id: 'history', label: '历史' },
       { id: 'memory', label: '记忆' },

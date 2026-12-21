@@ -30,7 +30,7 @@ import { modelStatus, routeStatus, testModel, setModelKey, clearModelKey, bindUn
 import { readPatrolState, runPatrol } from './lib/patrol.js';
 import { readGuardState, readGuardLog, runGuard } from './lib/guard.js';
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.1.1';
 export const PLUGIN_NAME = 'toutiao-tide';
 
 export const inject = ['tools'];
@@ -247,11 +247,11 @@ export function createApp(config = {}, opts = {}) {
     }
   };
 
-  const listSessionBriefs = () => {
+  const listSessionBriefs = async () => {
     try {
       const sc = opts.sessionController ?? (opts.ctx && typeof opts.ctx.get === 'function' ? opts.ctx.get('sessionController') : null);
       if (!sc || typeof sc.list !== 'function') return { available: false, items: [], note: 'sessionController 不可用（无会话列表）' };
-      const list = sc.list();
+      const list = await sc.list({}, AbortSignal.timeout(8000));
       const arr = Array.isArray(list) ? list : Array.isArray(list?.items) ? list.items : [];
       return {
         available: true,
@@ -511,6 +511,24 @@ export function createApp(config = {}, opts = {}) {
     },
   };
 
+  // ── 会话控制器调用（对齐 DSH sessionController API）─────────────
+  // 只读探测：state({ sessionId }, signal)；超时/失败按「未知」处理，绝不把拒绝留给宿主。
+  const readSessionBusy = async (sc, sessionId) => {
+    if (!sc || typeof sc.state !== 'function') return null;
+    try {
+      return await sc.state({ sessionId: String(sessionId) }, AbortSignal.timeout(8000));
+    } catch {
+      return null;
+    }
+  };
+
+  const buildPromptRequest = (sessionId, text, tag) => ({
+    requestId: `toutiao-tide-${tag}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+    sessionId: String(sessionId),
+    mode: 'queue',
+    content: [{ type: 'text', text: String(text) }],
+  });
+
   // ── 唤醒投递 ───────────────────────────────────────────────
   const deliverWake = async ({ manual = false } = {}) => {
     const s = await refresh();
@@ -523,20 +541,15 @@ export function createApp(config = {}, opts = {}) {
       const chk = canWake({ settings: s, state: st, now: nowDate(), pendingCount: st.pending.length });
       if (!chk.ok) return { status: 200, body: { ok: false, skipped: true, why: chk.why, pending: st.pending.length } };
     }
-    let busy = null;
-    try {
-      busy = typeof sc.state === 'function' ? sc.state(s.wakeSessionId) : null;
-    } catch {
-      busy = null;
-    }
+    const busy = await readSessionBusy(sc, s.wakeSessionId);
     if (busy && (busy.running === true || busy.busy === true || busy.status === 'running')) {
       return { status: 409, body: { ok: false, code: 'SESSION_BUSY', error: '负责会话正忙，稍后再投递（事件保留在队列）' } };
     }
     const ids = st.pending.map((x) => String(x.id));
     const text = buildWakeText({ count: st.pending.length, items: st.pending, maxItems: s.wakeMaxItems });
     try {
-      const r = await sc.prompt(s.wakeSessionId, text);
-      if (r && r.ok === false) throw new Error(String(r.error || 'sessionController.prompt 返回失败'));
+      const r = await sc.prompt(buildPromptRequest(s.wakeSessionId, text, 'wake'), AbortSignal.timeout(20000));
+      if (r && (r.ok === false || r.accepted === false)) throw new Error(String(r.error || 'sessionController.prompt 返回失败'));
     } catch (e) {
       const msg = errorText(e);
       await appendWakeLog(dataDir, { type: 'wake', ok: false, sessionId: s.wakeSessionId, count: ids.length, error: msg }).catch(() => {});
@@ -619,7 +632,7 @@ export function createApp(config = {}, opts = {}) {
         pendingCount: wakeState.pending.length,
         state: { lastPollAt: wakeState.lastPollAt, lastError: wakeState.lastError, lastResult: wakeState.lastResult, lastWakeAt: wakeState.lastWakeAt },
         log: wakeLog,
-        sessions: listSessionBriefs(),
+        sessions: await listSessionBriefs(),
       },
       likes: { counts: stLikes.counts, totals: stLikes.totals },
       xp,
@@ -921,7 +934,7 @@ export function createApp(config = {}, opts = {}) {
     },
 
     async 'GET /__tt/sessions'() {
-      return { status: 200, body: { ok: true, ...listSessionBriefs() } };
+      return { status: 200, body: { ok: true, ...(await listSessionBriefs()) } };
     },
 
     async 'GET /__tt/wake'() {
@@ -936,7 +949,7 @@ export function createApp(config = {}, opts = {}) {
           pendingCount: st.pending.length,
           state: { lastPollAt: st.lastPollAt, lastError: st.lastError, lastResult: st.lastResult, lastWakeAt: st.lastWakeAt, wakes: st.wakes },
           log: await readWakeLog(dataDir, { limit: 12 }),
-          sessions: listSessionBriefs(),
+          sessions: await listSessionBriefs(),
           wakeTypes: WAKE_TYPES,
         },
       };
@@ -972,19 +985,14 @@ export function createApp(config = {}, opts = {}) {
       }
       const sc = sessionController();
       if (!sc) return { status: 409, body: { ok: false, code: 'NO_SESSION_CONTROLLER', error: 'sessionController 不可用，无法发送测试唤醒' } };
-      let busy = null;
-      try {
-        busy = typeof sc.state === 'function' ? sc.state(s.wakeSessionId) : null;
-      } catch {
-        busy = null;
-      }
+      const busy = await readSessionBusy(sc, s.wakeSessionId);
       if (busy && (busy.running === true || busy.busy === true || busy.status === 'running')) {
         return { status: 409, body: { ok: false, code: 'SESSION_BUSY', error: '负责会话正忙，稍后再试' } };
       }
       const text = '头条潮：这是一条测试唤醒（不会消耗待处理队列）。';
       try {
-        const r = await sc.prompt(s.wakeSessionId, text);
-        if (r && r.ok === false) throw new Error(String(r.error || 'sessionController.prompt 返回失败'));
+        const r = await sc.prompt(buildPromptRequest(s.wakeSessionId, text, 'test'), AbortSignal.timeout(20000));
+        if (r && (r.ok === false || r.accepted === false)) throw new Error(String(r.error || 'sessionController.prompt 返回失败'));
       } catch (e) {
         const msg = errorText(e);
         await appendWakeLog(dataDir, { type: 'test', ok: false, sessionId: s.wakeSessionId, error: msg }).catch(() => {});
